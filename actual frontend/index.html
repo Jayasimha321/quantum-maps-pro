@@ -1988,9 +1988,48 @@
                GEOLOCATION METHODS
             ========================================================================= */
             detectLocationOnce() {
+                const fallbackToIP = async (errorMsg) => {
+                    this.status('Trying IP-based location fallback...');
+                    try {
+                        const res = await fetch('https://ipapi.co/json/');
+                        if (!res.ok) throw new Error('IP API Error');
+                        const data = await res.json();
+                        
+                        // Treat the IP API result as a mock Position object
+                        const mockPos = {
+                            coords: {
+                                latitude: data.latitude,
+                                longitude: data.longitude,
+                                accuracy: 5000,
+                                heading: null
+                            }
+                        };
+                        this.updateUserPosition(mockPos);
+                        this.locationDetected = true;
+                        this.map.setView([data.latitude, data.longitude], 12);
+                        
+                        let locationName = data.city || data.region || 'IP Location';
+                        this.status(`Found location via IP: ${locationName}`);
+                        this.toast(errorMsg ? `${errorMsg}. Using IP-based location.` : `Using IP-based location: ${locationName}`, 'success');
+                    } catch (e) {
+                        console.warn('IP fallback failed:', e);
+                        this.status('Using default location — London');
+                        this.toast(errorMsg ? `${errorMsg}. Using default location.` : 'Location failed, using London as default', 'info');
+                        
+                        this.updateUserPosition({
+                            coords: {
+                                latitude: CONFIG.DEFAULT_LOCATION.lat,
+                                longitude: CONFIG.DEFAULT_LOCATION.lng,
+                                accuracy: 1000,
+                                heading: null
+                            }
+                        });
+                        this.map.setView([CONFIG.DEFAULT_LOCATION.lat, CONFIG.DEFAULT_LOCATION.lng], 13);
+                    }
+                };
+
                 if (!navigator.geolocation) {
-                    this.status('Using default location — London');
-                    this.toast('Geolocation not supported, using London as default', 'info');
+                    fallbackToIP('Geolocation not supported by browser');
                     return;
                 }
 
@@ -2018,17 +2057,8 @@
                                 break;
                         }
 
-                        this.status('Using default location — London');
-                        this.toast(errorMsg + ', using London as default', 'info');
-
-                        this.updateUserPosition({
-                            coords: {
-                                latitude: CONFIG.DEFAULT_LOCATION.lat,
-                                longitude: CONFIG.DEFAULT_LOCATION.lng,
-                                accuracy: 1000,
-                                heading: null
-                            }
-                        });
+                        // Try fallback instead of jumping straight to London
+                        fallbackToIP(errorMsg);
                     },
                     {
                         enableHighAccuracy: true,
