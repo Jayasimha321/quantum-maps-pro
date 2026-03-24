@@ -997,7 +997,7 @@ def generate_diverse_alternatives(distances, optimal_route_indices, config, vehi
     # 2. Score them with Multi-Objective function.
     
     n = len(distances)
-    if n < 3:
+    if n < 4:
         return []
 
     candidates = []
