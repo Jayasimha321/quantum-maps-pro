@@ -1,6 +1,7 @@
 """
-Optimized Quantum Solver with One-Hot Encoding for TSP QAOA
+Optimized Quantum Solver with One-Hot Encoding for Hamiltonian Path QAOA
 Implements state-of-the-art QAOA formulation for hackathon demonstration.
+Resulting route is an open path (fixed start, free end).
 """
 
 import numpy as np
@@ -177,13 +178,7 @@ def create_tsp_hamiltonian_one_hot(distance_matrix: np.ndarray, penalty_lambda: 
                         pauli_str = ''.join(pauli_str)
                         pauli_dict[pauli_str] = pauli_dict.get(pauli_str, 0) + weight * 0.25
     
-    # Return to start: from last city back to city 0
-    for c in range(1, n):
-        weight = distance_matrix[c][0]
-        idx = qubit_index(c, n-1, n)
-        pauli_str = 'I' * num_qubits
-        pauli_str = pauli_str[:num_qubits-idx-1] + 'Z' + pauli_str[num_qubits-idx:]
-        pauli_dict[pauli_str] = pauli_dict.get(pauli_str, 0) + weight * 0.5
+    # No return to start for Hamiltonian Path
     
     # 2. Constraint Penalties
     # Constraint 1: One city per time step (∑_i x_{i,t} = 1)
@@ -274,23 +269,24 @@ def create_qaoa_circuit_one_hot(num_qubits: int, gamma: float, beta: float,
     return qc
 
 
-def calculate_route_cost(route: List[int], distance_matrix: np.ndarray) -> float:
-    """Calculate total cost of a route including return to start."""
+def calculate_route_cost(route: List[int], distance_matrix: np.ndarray, round_trip: bool = True) -> float:
+    """Calculate total cost of a route, optionally including return to start."""
     cost = 0.0
     for i in range(len(route) - 1):
         cost += distance_matrix[route[i]][route[i + 1]]
-    # Return to start
-    cost += distance_matrix[route[-1]][route[0]]
+    if round_trip:
+        cost += distance_matrix[route[-1]][route[0]]
     return cost
 
 
-def nearest_neighbor_heuristic(distance_matrix: np.ndarray) -> List[int]:
+def nearest_neighbor_heuristic(distance_matrix: np.ndarray, round_trip: bool = True) -> List[int]:
     """
     Classical nearest neighbor heuristic for warm-start.
-    
+
     Args:
         distance_matrix: NxN distance matrix
-        
+        round_trip: If True, includes return to start (closed tour).
+
     Returns:
         Route as list of city indices
     """
@@ -298,22 +294,26 @@ def nearest_neighbor_heuristic(distance_matrix: np.ndarray) -> List[int]:
     unvisited = set(range(1, n))
     route = [0]
     current = 0
-    
+
     while unvisited:
         nearest = min(unvisited, key=lambda city: distance_matrix[current][city])
         route.append(nearest)
         unvisited.remove(nearest)
         current = nearest
-    
+
+    if round_trip:
+        route.append(0)
+
     return route
 
 
 def solve_tsp_qaoa_optimized(distance_matrix: np.ndarray, shots: int = 1024,
                               layers: int = 1, use_gpu: bool = True,
-                              warm_start: bool = True, fast_mode: bool = False) -> Tuple[List[int], str, Dict]:
+                              warm_start: bool = True, fast_mode: bool = False,
+                              round_trip: bool = True) -> Tuple[List[int], str, Dict]:
     """
     Solve TSP using optimized QAOA with one-hot encoding.
-    
+
     Args:
         distance_matrix: NxN distance matrix
         shots: Number of quantum measurements
@@ -321,7 +321,8 @@ def solve_tsp_qaoa_optimized(distance_matrix: np.ndarray, shots: int = 1024,
         use_gpu: Use GPU acceleration if available
         warm_start: Use classical heuristic for parameter initialization
         fast_mode: Use reduced iterations for web API (prevents timeout)
-        
+        round_trip: If True, returns to start (closed tour). If False, Hamiltonian Path.
+
     Returns:
         Tuple of (route, algorithm_name, metadata)
     """
@@ -350,7 +351,7 @@ def solve_tsp_qaoa_optimized(distance_matrix: np.ndarray, shots: int = 1024,
     
     # max_qubits check removed (redundant with limit_exact and caused NameError)
     
-    logger.info(f"🔬 Solving TSP with {n} cities using optimized QAOA")
+    logger.info(f"🔬 Solving Hamiltonian Path with {n} cities using optimized QAOA")
     logger.info(f"   Qubits: {num_qubits} (one-hot encoding)")
     logger.info(f"   Mode: {'FAST (pre-tuned)' if fast_mode else 'FULL (30 iterations)'}")
     logger.info(f"   Layers: p={layers}")
@@ -457,7 +458,8 @@ def solve_tsp_qaoa_optimized(distance_matrix: np.ndarray, shots: int = 1024,
         'validity_rate': validity_rate,
         'gamma': gamma_opt,
         'beta': beta_opt,
-        'fast_mode': fast_mode
+        'fast_mode': fast_mode,
+        'problem_type': 'hamiltonian_path'
     }
     
     algorithm_name = "Quantum QAOA" + (" (Fast)" if fast_mode else "")
@@ -468,10 +470,11 @@ def solve_tsp_qaoa_optimized(distance_matrix: np.ndarray, shots: int = 1024,
 def solve_tsp_qaoa_with_hardware(distance_matrix: np.ndarray, shots: int = 1024,
                                   layers: int = 1, use_real_hardware: bool = False,
                                   resilience_level: int = 1,
-                                  ibm_api_token: Optional[str] = None) -> Tuple[List[int], str, Dict]:
+                                  ibm_api_token: Optional[str] = None,
+                                  round_trip: bool = True) -> Tuple[List[int], str, Dict]:
     """
     Solve TSP using QAOA with optional real IBM Quantum hardware execution.
-    
+
     Args:
         distance_matrix: NxN distance matrix
         shots: Number of measurements
@@ -479,7 +482,8 @@ def solve_tsp_qaoa_with_hardware(distance_matrix: np.ndarray, shots: int = 1024,
         use_real_hardware: Execute on IBM Quantum hardware
         resilience_level: Error mitigation level (0-2)
         ibm_api_token: IBM Quantum API token
-        
+        round_trip: If True, returns to start (closed tour). If False, Hamiltonian Path.
+
     Returns:
         Tuple of (route, algorithm_name, metadata)
     """
@@ -492,7 +496,7 @@ def solve_tsp_qaoa_with_hardware(distance_matrix: np.ndarray, shots: int = 1024,
     if num_qubits > 20:
         raise ValueError(f"Problem requires {num_qubits} qubits, exceeding limit")
     
-    logger.info(f"🔬 Solving TSP with {n} cities")
+    logger.info(f"🔬 Solving Hamiltonian Path with {n} cities")
     logger.info(f"   Mode: {'Real Hardware' if use_real_hardware else 'Simulation'}")
     logger.info(f"   Qubits: {num_qubits}")
     logger.info(f"   Layers: p={layers}")

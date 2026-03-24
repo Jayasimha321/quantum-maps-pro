@@ -159,15 +159,19 @@ def solve_linear_route_classical(distances, start_idx=0, end_idx=None):
         if n < 2:
             return list(range(n))
 
-        if end_idx is None:
-            end_idx = n - 1
+        # If end_idx is None, we solve for a free-end Hamiltonian Path
+        # The nearest neighbor will naturally end at the most logical last city.
 
         if n == 2:
             return [start_idx, end_idx]
 
-        waypoint_indices = [i for i in range(n) if i not in [start_idx, end_idx]]
+        waypoint_indices = [i for i in range(n) if i != start_idx]
+        if end_idx is not None and end_idx in waypoint_indices:
+            waypoint_indices.remove(end_idx)
         
-        if not waypoint_indices:
+        if not waypoint_indices and end_idx is None:
+            return [start_idx]
+        if not waypoint_indices and end_idx is not None:
             return [start_idx, end_idx]
 
         route = [start_idx]
@@ -180,7 +184,7 @@ def solve_linear_route_classical(distances, start_idx=0, end_idx=None):
             remaining_waypoints.remove(nearest)
             current = nearest
 
-        if end_idx not in route:
+        if end_idx is not None and end_idx not in route:
             route.append(end_idx)
 
         return route
@@ -189,20 +193,53 @@ def solve_linear_route_classical(distances, start_idx=0, end_idx=None):
         logging.error(f"Error in classical route solver: {e}")
         raise
 
-def solve_tsp_classical(distances):
+def solve_hamiltonian_path_classical(distances):
     """
-    Solve a Traveling Salesperson Problem using classical algorithms.
+    Solve a Hamiltonian Path problem (fixed start, free end) using classical algorithms.
+    """
+    try:
+        n = len(distances)
+        if n < 1:
+            return []
+        if n < 2:
+            return [0]
+
+        return solve_linear_route_classical(distances, start_idx=0, end_idx=None)
+
+    except Exception as e:
+        logging.error(f"Error in classical Hamiltonian Path solver: {e}")
+        raise
+
+def solve_tsp_classical(distances, round_trip=True):
+    """
+    Solve a Traveling Salesperson Problem using classical nearest neighbor algorithm.
+
+    Args:
+        distances: NxN distance matrix
+        round_trip: If True, returns to start (closed tour). If False, returns path only.
+
+    Returns:
+        List of city indices forming the route
     """
     try:
         n = len(distances)
         if n < 2:
-            return list(range(n)) + [0] if n > 0 else []
+            return list(range(n))
 
-        return solve_linear_route_classical(distances, 0, n-1)
+        route = solve_linear_route_classical(distances, start_idx=0, end_idx=None)
+
+        if round_trip:
+            return route + [0]
+        return route
 
     except Exception as e:
         logging.error(f"Error in classical TSP solver: {e}")
         raise
+
+# Alias for backward compatibility
+def solve_tsp_classical(distances):
+    """Deprecated: Use solve_hamiltonian_path_classical instead."""
+    return solve_hamiltonian_path_classical(distances)
 
 def generate_synthetic_route(start_coords, end_coords, transport_mode):
     """

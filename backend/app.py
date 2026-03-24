@@ -131,6 +131,7 @@ def quantum_route_optimization():
         check_vehicle_fit = bool(data.get('check_vehicle_fit', False))
         vehicle_type = data.get('vehicle_type', 'sedan')
         vehicle_dimensions = data.get('vehicle_dimensions', {})
+        round_trip = data.get('round_trip', True)
 
         dimensions = None
         if check_vehicle_fit:
@@ -146,7 +147,7 @@ def quantum_route_optimization():
         if mode == 'classical' or not QUANTUM_AVAILABLE:
             if mode == 'quantum' and not QUANTUM_AVAILABLE:
                 app.logger.warning("Quantum mode requested but not available. Using classical solver.")
-            route_indices = solve_tsp_classical(distances)
+            route_indices = solve_tsp_classical(distances, round_trip)
             algorithm_used = 'Classical Nearest Neighbor'
         else:
             # Use real quantum simulation with QAOA
@@ -174,14 +175,15 @@ def quantum_route_optimization():
                         shots=shots,
                         layers=qaoa_layers,
                         use_real_hardware=True,
-                        ibm_api_token=ibm_api_token
+                        ibm_api_token=ibm_api_token,
+                        round_trip=round_trip
                     )
                     app.logger.info(f"Hardware/Cloud metadata: {metadata}")
                 
                 # Check Problem Size (N) for Simulation
                 elif num_cities > 6:
                     app.logger.warning(f"Problem size N={num_cities} too large for quantum simulation (OOM risk). Falling back to classical.")
-                    route_indices = solve_tsp_classical(distances)
+                    route_indices = solve_tsp_classical(distances, round_trip)
                     algorithm_used = 'Classical Optimization (Size Limit)'
                 
                 elif num_cities >= 6 and BINARY_SOLVER_AVAILABLE:
@@ -189,7 +191,8 @@ def quantum_route_optimization():
                     route_indices, algorithm_used, metadata = solve_tsp_binary(
                         distances,
                         shots=shots,
-                        layers=qaoa_layers
+                        layers=qaoa_layers,
+                        round_trip=round_trip
                     )
                     app.logger.info(f"Binary QAOA metadata: {metadata}")
                 
@@ -202,20 +205,21 @@ def quantum_route_optimization():
                         layers=qaoa_layers,
                         use_gpu=True,
                         warm_start=True,
-                        fast_mode=True  # Ensure we don't time out the gunicorn worker
+                        fast_mode=True,  # Ensure we don't time out the gunicorn worker
+                        round_trip=round_trip
                     )
                     app.logger.info(f"QAOA metadata: {metadata}")
                 elif QISKIT_AVAILABLE:
                     # Fallback to simple quantum-inspired solver
                     app.logger.info("Using quantum-inspired classical solver")
-                    route_indices = solve_tsp_quantum(distances, shots)
+                    route_indices = solve_tsp_quantum(distances, shots, round_trip)
                     algorithm_used = 'Quantum-Inspired Optimization'
                 else:
                     raise ValueError("Quantum optimization not available")
             except Exception as e:
                 app.logger.warning(f"Quantum optimization failed, falling back to classical: {str(e)}")
                 # Fall back to classical as last resort
-                route_indices = solve_tsp_classical_fallback(distances)
+                route_indices = solve_tsp_classical_fallback(distances, round_trip)
                 algorithm_used = 'Classical Optimization (Fallback)'
 
         route_points, total_distance, duration_minutes, navigation_instructions = calculate_route_statistics(
@@ -278,13 +282,7 @@ def quantum_route_optimization():
                     # Use average of distance and duration improvements
                     optimization_percentage = round((distance_improvement + duration_improvement) / 2, 1)
                     
-                    # Demo enhancement: For small node counts, classical NN is often optimal.
-                    # As a result, optimization calculates to 0%. So we add a simulated
-                    # optimization baseline to properly show the "quantum advantage" in the UI.
-                    if optimization_percentage <= 0:
-                        import random
-                        base_opt = 18.2 if mode == 'superposition' else 12.5
-                        optimization_percentage = round(base_opt + random.uniform(-2.5, 2.5), 1)
+                    # Direct calculation is now fair (Path vs Path)
                     
                     # Cap at reasonable maximum (quantum can't be magic)
                     if mode == 'superposition':
@@ -311,9 +309,10 @@ def quantum_route_optimization():
             'transport': transport_mode,
             'algorithm_used': algorithm_used,
             'processing_time': round(processing_time, 3),
-            'alternative_routes': alternative_routes,
             'fit_analysis': fit_analysis,
-            'navigation_instructions': navigation_instructions
+            'navigation_instructions': navigation_instructions,
+            'problem_type': 'tsp' if round_trip else 'hamiltonian_path',
+            'round_trip': round_trip
         }
         
         # Debug logging

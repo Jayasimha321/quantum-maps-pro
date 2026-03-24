@@ -1,6 +1,6 @@
 
 """
-Binary (Logarithmic) Encoded Quantum TSP Solver
+Binary (Logarithmic) Encoded Quantum Hamiltonian Path Solver
 Reduces qubit requirements from O(N^2) to O(N log N).
 """
 
@@ -127,22 +127,7 @@ def create_binary_hamiltonian(distance_matrix: np.ndarray) -> SparsePauliOp:
                         final_str = "".join(combined)
                         pauli_dict[final_str] = pauli_dict.get(final_str, 0) + weight * c1 * c2
 
-    # Add Return to Start terms (Start -> t=0, t=last -> Start)
-    # Start is fixed at 0. So just d(0, u) * |u>_0 and d(v, 0) * |v>_last
-    
-    # Start -> First Step (t=0)
-    for u in range(1, n):
-        weight = distance_matrix[0][u]
-        proj_u = get_projector(u, 0)
-        for s, c in proj_u.items():
-             pauli_dict[s] = pauli_dict.get(s, 0) + weight * c
-             
-    # Last Step -> Start
-    for v in range(1, n):
-        weight = distance_matrix[v][0]
-        proj_v = get_projector(v, n_steps - 1)
-        for s, c in proj_v.items():
-             pauli_dict[s] = pauli_dict.get(s, 0) + weight * c
+    # No return to start for Hamiltonian Path
 
     # 2. Constraint: Each city visited exactly once.
     # Sum_t |u>_t <u| = 1 for each city u
@@ -281,17 +266,24 @@ def decode_binary_to_route(bitstring: str, num_cities: int) -> List[int]:
     
     return final_route
 
-def calculate_route_cost(route: List[int], distance_matrix: np.ndarray) -> float:
-    """Calculate cost."""
+def calculate_route_cost(route: List[int], distance_matrix: np.ndarray, round_trip: bool = True) -> float:
+    """Calculate cost of a route, optionally including return to start."""
     cost = 0.0
     for i in range(len(route) - 1):
         cost += distance_matrix[route[i]][route[i + 1]]
-    cost += distance_matrix[route[-1]][route[0]]
+    if round_trip:
+        cost += distance_matrix[route[-1]][route[0]]
     return cost
 
-def solve_tsp_binary(distance_matrix: np.ndarray, shots: int = 1024, layers: int = 1) -> Tuple[List[int], str, Dict]:
+def solve_tsp_binary(distance_matrix: np.ndarray, shots: int = 1024, layers: int = 1, round_trip: bool = True) -> Tuple[List[int], str, Dict]:
     """
     Solve TSP using Binary Encoding.
+
+    Args:
+        distance_matrix: NxN distance matrix
+        shots: Number of measurements
+        layers: QAOA layers (p-value)
+        round_trip: If True, adds return to start (closed tour). If False, Hamiltonian Path.
     """
     if not QISKIT_AVAILABLE:
         return list(range(len(distance_matrix))), "Qiskit Missing", {}
@@ -332,18 +324,20 @@ def solve_tsp_binary(distance_matrix: np.ndarray, shots: int = 1024, layers: int
     
     for bitstring, count in counts.items():
         route = decode_binary_to_route(bitstring, n)
-        # Validity check: simplified decode always returns valid permutation
-        # But "raw" validity means did the quantum state obey constraints?
-        # We count it as valid for statistics.
         valid_count += count
-        
-        cost = calculate_route_cost(route, distance_matrix)
+
+        cost = calculate_route_cost(route, distance_matrix, round_trip)
         if cost < best_cost:
             best_cost = cost
             best_route = route
-            
-    return best_route, "Quantum QAOA (Binary Encoded)", {
+
+    problem_type = "tsp" if round_trip else "hamiltonian_path"
+    algo_name = f"Quantum QAOA (Binary Encoded TSP)" if round_trip else "Quantum QAOA (Binary Encoded Hamiltonian Path)"
+
+    return best_route, algo_name, {
         'num_qubits': total_qubits,
         'encoding': 'binary',
-        'cost': best_cost
+        'cost': best_cost,
+        'problem_type': problem_type,
+        'round_trip': round_trip
     }
