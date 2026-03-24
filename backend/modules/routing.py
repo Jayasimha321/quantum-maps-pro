@@ -163,6 +163,8 @@ def solve_linear_route_classical(distances, start_idx=0, end_idx=None):
         # The nearest neighbor will naturally end at the most logical last city.
 
         if n == 2:
+            if end_idx is None:
+                return [start_idx, 1 if start_idx == 0 else 0]
             return [start_idx, end_idx]
 
         waypoint_indices = [i for i in range(n) if i != start_idx]
@@ -236,10 +238,7 @@ def solve_tsp_classical(distances, round_trip=True):
         logging.error(f"Error in classical TSP solver: {e}")
         raise
 
-# Alias for backward compatibility
-def solve_tsp_classical(distances):
-    """Deprecated: Use solve_hamiltonian_path_classical instead."""
-    return solve_hamiltonian_path_classical(distances)
+
 
 def generate_synthetic_route(start_coords, end_coords, transport_mode):
     """
