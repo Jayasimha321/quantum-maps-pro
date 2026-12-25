@@ -18,9 +18,12 @@ export function Navbar() {
             <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
                 {/* Logo */}
                 <div className="flex items-center gap-3 group cursor-pointer">
-                    <div className="relative w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white font-bold text-xl shadow-lg group-hover:shadow-neon transition-shadow duration-300">
-                        Q
-                        <div className="absolute inset-0 rounded-xl bg-white/20 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                    <div className="relative w-12 h-12 rounded-xl overflow-hidden shadow-lg group-hover:shadow-neon transition-shadow duration-300 bg-black flex items-center justify-center shrink-0">
+                        <img
+                            src="/team-spartans-logo.png"
+                            alt="Team Spartans Logo"
+                            className="w-full h-full object-cover"
+                        />
                     </div>
                     <span className="font-heading font-bold text-xl tracking-tight group-hover:text-violet-600 dark:group-hover:text-cyan-400 transition-colors">Quantum Maps Pro</span>
                 </div>

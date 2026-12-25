@@ -6,8 +6,14 @@ export function Footer() {
     return (
         <footer className="border-t border-light-border dark:border-dark-border py-12 bg-light-card/50 dark:bg-dark-card/50">
             <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6">
-                <div className="flex items-center gap-2 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition-all">
-                    <div className="w-8 h-8 rounded-lg bg-violet-500/20 dark:bg-cyan-400/20 flex items-center justify-center text-violet-600 dark:text-cyan-400 font-bold">Q</div>
+                <div className="flex items-center gap-3 opacity-85 hover:opacity-100 transition-all">
+                    <div className="w-9 h-9 rounded-lg overflow-hidden bg-black flex items-center justify-center shrink-0">
+                        <img
+                            src="/team-spartans-logo.png"
+                            alt="Team Spartans Logo"
+                            className="w-full h-full object-cover"
+                        />
+                    </div>
                     <span className="font-heading font-bold text-lg">Quantum Maps Pro</span>
                 </div>
                 <div className="text-sm text-gray-500">
