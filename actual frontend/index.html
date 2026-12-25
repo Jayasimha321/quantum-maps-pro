@@ -91,6 +91,15 @@
             display: block;
         }
 
+        /* Sleek modern route line glow & crispness */
+        .quantum-nav-line {
+            filter: drop-shadow(0 2px 6px rgba(14, 165, 233, 0.38));
+        }
+
+        .quantum-nav-casing {
+            filter: drop-shadow(0 1px 4px rgba(15, 23, 42, 0.22));
+        }
+
         .title {
             font-weight: 800;
             letter-spacing: 0.2px;
@@ -2507,9 +2516,13 @@
 
                     this.routeLine = L.polyline(roadCoords, {
                         color,
-                        weight: this.qSuper ? 7 : 5,
-                        opacity: 0.9,
-                        dashArray: this.qSuper ? '10 6' : null
+                        weight: this.qSuper ? 6 : 5.5,
+                        opacity: 0.95,
+                        lineCap: 'round',
+                        lineJoin: 'round',
+                        smoothFactor: 1,
+                        dashArray: this.qSuper ? '10 7' : null,
+                        className: 'quantum-nav-line'
                     }).addTo(this.map);
 
                     this.map.fitBounds(this.routeLine.getBounds(), { padding: [20, 20] });
@@ -2785,33 +2798,31 @@
                 // Only smooth if we have enough points, otherwise it looks weird
                 const visualPath = this.navPath.length > 2 ? smoothPath(this.navPath) : this.navPath;
 
-                // 2b. Style Route like Google Maps (Cased Line: Dark Border + Light Center)
-                // Create background line for the "border" effect
+                // 2b. Style Route sleek & modern (thin crisp white casing + vibrant slim core + soft drop shadow)
                 if (this.routeBackLine) this.map.removeLayer(this.routeBackLine);
                 this.routeBackLine = L.polyline(visualPath, {
-                    weight: 16,
-                    color: '#1a457e', // Dark Blue Border
-                    opacity: 1.0,
+                    weight: 9,
+                    color: '#ffffff',
+                    opacity: 0.92,
                     lineCap: 'round',
                     lineJoin: 'round',
-                    smoothFactor: 0.5 // High res
+                    smoothFactor: 1,
+                    className: 'quantum-nav-casing'
                 }).addTo(this.map);
                 this.routeBackLine.bringToBack();
 
                 // Style the main line (foreground)
-                // We create a new polyline for navigation mode to separate it from the original "logic" line
-                // But previously we modified this.routeLine. 
-                // Better to hide original routeLine and use a new visual one to avoid destructively smoothing the data.
                 this.routeLine.setStyle({ opacity: 0 }); // Hide original jagged line for logic
 
                 if (this.navVisualLine) this.map.removeLayer(this.navVisualLine);
                 this.navVisualLine = L.polyline(visualPath, {
-                    weight: 10,
-                    color: '#4285F4', // Bright Google Blue
-                    opacity: 1.0,
+                    weight: 5.5,
+                    color: '#0ea5e9', // Sleek Quantum Sky Blue
+                    opacity: 0.96,
                     lineCap: 'round',
                     lineJoin: 'round',
-                    smoothFactor: 0.5
+                    smoothFactor: 1,
+                    className: 'quantum-nav-line'
                 }).addTo(this.map);
                 this.navVisualLine.bringToFront();
 
@@ -2976,9 +2987,9 @@
 
                     if (!this.traveledLine) {
                         this.traveledLine = L.polyline(traveledPath, {
-                            weight: 10,
-                            color: '#9CA3AF', // Gray for traveled
-                            opacity: 0.7,
+                            weight: 5,
+                            color: '#94a3b8', // Slim muted slate for traveled portion
+                            opacity: 0.55,
                             lineCap: 'round',
                             lineJoin: 'round'
                         }).addTo(this.map);
