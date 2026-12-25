@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quantum Maps Pro — Live Tracking + Waypoint Dialog</title>
+    <link rel="icon" type="image/png" href="team-spartans-logo.png">
 
     <!-- External Dependencies -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
@@ -73,15 +74,22 @@
         }
 
         .logo {
-            width: 40px;
-            height: 40px;
+            width: 44px;
+            height: 44px;
             border-radius: 12px;
             display: grid;
             place-items: center;
-            color: #fff;
-            font-weight: 800;
-            background: linear-gradient(135deg, var(--primary), #34a853);
-            box-shadow: inset 0 -6px 18px rgba(0, 0, 0, 0.18);
+            overflow: hidden;
+            background: #0b0b0d;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+            flex-shrink: 0;
+        }
+
+        .logo img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
         }
 
         .title {
@@ -1039,7 +1047,9 @@
     ============================================================================= -->
     <header class="header" role="banner">
         <div class="brand" aria-label="Quantum Maps Pro">
-            <div class="logo" aria-hidden="true">Q</div>
+            <div class="logo">
+                <img src="team-spartans-logo.png" alt="Team Spartans Logo" />
+            </div>
             <div>
                 <div class="title">Quantum Maps Pro</div>
                 <div class="badge">
